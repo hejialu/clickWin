@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>鼠标自动连点器</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/layui/2.8.18/css/layui.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: #f5f5f5;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    
+    /* 自定义滚动条 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f1f1;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #888;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #555;
+    }
+    
+    /* 自定义标题栏 */
+    .custom-titlebar {
+      height: 32px;
+      background: white;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 10px;
+      -webkit-app-region: drag;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    .titlebar-title {
+      font-size: 13px;
+      color: #333;
+      font-weight: 500;
+    }
+    .titlebar-controls {
+      display: flex;
+      -webkit-app-region: no-drag;
+    }
+    .titlebar-button {
+      width: 46px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .titlebar-button:hover {
+      background: #e5e5e5;
+    }
+    .titlebar-button.close:hover {
+      background: #e81123;
+      color: white;
+    }
+    
+    /* 顶部菜单 */
+    .top-menu {
+      background: white;
+      border-bottom: 1px solid #e0e0e0;
+      display: flex;
+      padding: 0;
+    }
+    .menu-item {
+      padding: 12px 24px;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      transition: all 0.3s;
+      font-size: 14px;
+      color: #666;
+    }
+    .menu-item:hover {
+      background: #f5f5f5;
+      color: #333;
+    }
+    .menu-item.active {
+      border-bottom-color: #1e9fff;
+      color: #1e9fff;
+      font-weight: 500;
+    }
+    
+    /* 内容区域 */
+    .content-wrapper {
+      padding: 15px;
+      height: calc(100vh - 32px - 49px);
+      overflow-y: auto;
+    }
+    .page-content {
+      display: none;
+    }
+    .page-content.active {
+      display: block;
+    }
+    
+    .container {
+      background: white;
+      padding: 20px;
+      border-radius: 6px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .title {
+      text-align: center;
+      font-size: 18px;
+      font-weight: bold;
+      color: #333;
+      margin-bottom: 15px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #f0f0f0;
+    }
+    .status-bar {
+      text-align: center;
+      padding: 10px;
+      margin: 15px 0;
+      border-radius: 4px;
+      font-weight: 500;
+      font-size: 13px;
+    }
+    .status-stopped { background: #f0f0f0; color: #666; }
+    .status-running { background: #e8f5e9; color: #2e7d32; }
+    .status-recording { background: #ffebee; color: #c62828; }
+    .status-playing { background: #e3f2fd; color: #1565c0; }
+    
+    .control-buttons {
+      text-align: center;
+      margin-top: 15px;
+    }
+    .control-buttons .layui-btn {
+      margin: 0 5px;
+    }
+    .layui-form-item {
+      margin-bottom: 12px;
+    }
+    .layui-form-label {
+      width: 110px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    .layui-input-block {
+      margin-left: 125px;
+    }
+    .layui-input, .layui-select {
+      height: 34px;
+      line-height: 34px;
+      font-size: 13px;
+    }
+    .layui-form-mid {
+      font-size: 12px;
+    }
+    
+    .interval-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .interval-wrapper select {
+      flex: 1;
+    }
+    #customIntervalInput {
+      display: none;
+      width: 200px;
+    }
+    #customIntervalInput.show {
+      display: block;
+    }
+    
+    /* 录制器样式 */
+    .recorder-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .stat-card {
+      background: #f9f9f9;
+      padding: 12px;
+      border-radius: 4px;
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 20px;
+      font-weight: bold;
+      color: #1e9fff;
+      margin-bottom: 4px;
+    }
+    .stat-label {
+      font-size: 12px;
+      color: #666;
+    }
+    
+    .event-list {
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      margin-top: 10px;
+    }
+    .event-item {
+      padding: 8px 12px;
+      border-bottom: 1px solid #f0f0f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      transition: background 0.2s;
+    }
+    .event-item:hover {
+      background: #f9f9f9;
+    }
+    .event-info {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .event-type {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 10px;
+      font-weight: 500;
+      min-width: 70px;
+      text-align: center;
+    }
+    .type-mouse { background: #e3f2fd; color: #1565c0; }
+    .type-key { background: #f3e5f5; color: #7b1fa2; }
+    .event-data {
+      color: #666;
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+    }
+    .event-delay {
+      color: #999;
+      font-size: 11px;
+    }
+    .event-delay input {
+      width: 60px;
+      padding: 2px 4px;
+      border: 1px solid #ddd;
+      border-radius: 3px;
+      text-align: center;
+      font-size: 11px;
+    }
+    .event-coords input {
+      width: 50px;
+      padding: 2px 4px;
+      border: 1px solid #ddd;
+      border-radius: 3px;
+      text-align: center;
+      margin: 0 2px;
+      font-size: 11px;
+    }
+    .event-actions button {
+      padding: 2px 6px;
+      font-size: 11px;
+      margin-left: 3px;
+    }
+    
+    .playback-controls {
+      display: flex;
+      gap: 6px;
+      justify-content: center;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .playback-controls .layui-btn {
+      padding: 0 12px;
+      height: 32px;
+      line-height: 32px;
+      font-size: 12px;
+    }
+    
+    .progress-info {
+      background: #f9f9f9;
+      padding: 10px;
+      border-radius: 4px;
+      margin: 10px 0;
+      font-size: 12px;
+    }
+    .progress-bar-container {
+      width: 100%;
+      height: 8px;
+      background: #e0e0e0;
+      border-radius: 4px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #1e9fff, #5eb7ff);
+      border-radius: 4px;
+      transition: width 0.2s ease;
+      width: 0%;
+    }
+    
+    /* 宏列表样式 */
+    .macro-list-container {
+      margin-top: 12px;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .macro-list-item {
+      padding: 10px 12px;
+      border-bottom: 1px solid #f0f0f0;
+      cursor: pointer;
+      transition: background 0.2s;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .macro-list-item:hover {
+      background: #f9f9f9;
+    }
+    .macro-list-item.selected {
+      background: #e3f2fd;
+      border-left: 3px solid #1e9fff;
+    }
+    .macro-list-item:last-child {
+      border-bottom: none;
+    }
+    .macro-checkbox {
+      margin-right: 10px;
+    }
+    .macro-info {
+      flex: 1;
+      cursor: pointer;
+    }
+    .macro-name {
+      font-size: 13px;
+      font-weight: 500;
+      color: #333;
+      margin-bottom: 3px;
+    }
+    .macro-name input {
+      border: 1px solid #ddd;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 13px;
+      width: 200px;
+    }
+    .macro-time {
+      font-size: 11px;
+      color: #999;
+    }
+    .macro-actions {
+      display: flex;
+      gap: 5px;
+    }
+    .macro-actions button {
+      padding: 2px 8px;
+      font-size: 11px;
+    }
+    .empty-macro-list {
+      padding: 30px;
+      text-align: center;
+      color: #999;
+      font-size: 13px;
+    }
+    .macro-details {
+      display: none;
+      padding: 10px;
+      background: #fafafa;
+      border-top: 1px solid #f0f0f0;
+    }
+    .macro-details.show {
+      display: block;
+    }
+    .macro-stats-inline {
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 8px;
+    }
+    
+    /* 热键设置行样式 */
+    .hotkey-row {
+      display: flex;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+    .hotkey-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hotkey-item label {
+      font-size: 13px;
+      color: #666;
+      white-space: nowrap;
+    }
+    .hotkey-item input {
+      width: 70px;
+      height: 32px;
+      text-align: center;
+      font-size: 12px;
+    }
+    .hotkey-item input[type="number"] {
+      width: 60px;
+    }
+    
+    /* 更多事件按钮 */
+    .load-more-btn {
+      text-align: center;
+      padding: 8px;
+      background: #f5f5f5;
+      border-top: 1px solid #e0e0e0;
+      cursor: pointer;
+      font-size: 12px;
+      color: #1e9fff;
+      transition: background 0.2s;
+    }
+    .load-more-btn:hover {
+      background: #e8f4ff;
+    }
+  </style>
+</head>
+<body>
+  <!-- 自定义标题栏 -->
+  <div class="custom-titlebar">
+    <div class="titlebar-title">🖱️ 鼠标自动连点器 & 录制工具</div>
+    <div class="titlebar-controls">
+      <div class="titlebar-button minimize" id="minimizeBtn">
+        <span>─</span>
+      </div>
+      <div class="titlebar-button close" id="closeBtn">
+        <span>✕</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 顶部菜单 -->
+  <div class="top-menu">
+    <div class="menu-item active" data-page="clicker">
+      <i class="layui-icon layui-icon-release"></i> 鼠标连点器
+    </div>
+    <div class="menu-item" data-page="recorder">
+      <i class="layui-icon layui-icon-video"></i> 鼠标键盘录制
+    </div>
+  </div>
+
+  <div class="content-wrapper">
+    <!-- 连点器页面 -->
+    <div class="page-content active" id="clickerPage">
+      <div class="container">
+        <div class="title">鼠标自动连点器</div>
+        
+        <form class="layui-form" lay-filter="configForm">
+          <div class="layui-form-item">
+            <label class="layui-form-label">点击类型</label>
+            <div class="layui-input-block">
+              <input type="radio" name="clickType" value="left" title="左键" checked>
+              <input type="radio" name="clickType" value="middle" title="中键">
+              <input type="radio" name="clickType" value="right" title="右键">
+            </div>
+          </div>
+          
+          <div class="layui-form-item">
+            <label class="layui-form-label">点击间隔</label>
+            <div class="layui-input-block">
+              <div class="interval-wrapper">
+                <select name="interval" lay-filter="intervalSelect">
+                  <option value="10">0.01秒 (极快)</option>
+                  <option value="50">0.05秒 (很快)</option>
+                  <option value="100">0.1秒 (快速)</option>
+                  <option value="500">0.5秒 (正常)</option>
+                  <option value="1000" selected>1秒 (较慢)</option>
+                  <option value="2000">2秒 (慢)</option>
+                  <option value="5000">5秒 (很慢)</option>
+                  <option value="custom">自定义</option>
+                </select>
+                <input type="number" name="customInterval" id="customIntervalInput" 
+                       placeholder="输入秒数" class="layui-input" 
+                       min="0.01" max="60" step="0.01" value="1">
+              </div>
+            </div>
+          </div>
+          
+          <div class="layui-form-item">
+            <label class="layui-form-label">启动/停止热键</label>
+            <div class="layui-input-block">
+              <input type="text" name="hotkey" id="hotkeyInput" readonly 
+                     placeholder="点击后按下按键" class="layui-input" value="F8">
+              <div class="layui-form-mid layui-word-aux">点击输入框后按下想要设置的键</div>
+            </div>
+          </div>
+        </form>
+        
+        <div class="status-bar status-stopped" id="statusBar">
+          状态：已停止
+        </div>
+        
+        <div class="recorder-stats" id="clickerStats" style="display:none; margin-top: 20px;">
+          <div class="stat-card">
+            <div class="stat-value" id="clickCount">0</div>
+            <div class="stat-label">点击次数</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="clickDuration">0s</div>
+            <div class="stat-label">运行时长</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="clickSpeed">0</div>
+            <div class="stat-label">点击/秒</div>
+          </div>
+        </div>
+        
+        <div class="control-buttons">
+          <button class="layui-btn layui-btn-lg layui-btn-normal" id="startBtn">
+            <i class="layui-icon layui-icon-play"></i> 启动 (F8)
+          </button>
+          <button class="layui-btn layui-btn-lg layui-btn-danger" id="stopBtn" disabled>
+            <i class="layui-icon layui-icon-pause"></i> 停止 (F8)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 录制器页面 -->
+    <div class="page-content" id="recorderPage">
+      <div class="container">
+        <div class="title">鼠标键盘录制工具</div>
+        
+        <div class="status-bar status-stopped" id="recorderStatusBar">
+          状态：未录制
+        </div>
+        
+        <form class="layui-form" style="margin-top: 12px;">
+          <div class="hotkey-row">
+            <div class="hotkey-item">
+              <label>录制</label>
+              <input type="text" id="recordHotkeyInput" readonly class="layui-input" value="F9">
+            </div>
+            <div class="hotkey-item">
+              <label>回放</label>
+              <input type="text" id="playbackHotkeyInput" readonly class="layui-input" value="F10">
+            </div>
+            <div class="hotkey-item">
+              <label>暂停</label>
+              <input type="text" id="pauseHotkeyInput" readonly class="layui-input" value="F11">
+            </div>
+            <div class="hotkey-item">
+              <label>循环</label>
+              <input type="number" id="loopCountInput" class="layui-input" min="1" max="100" value="1">
+            </div>
+          </div>
+        </form>
+        
+        <div class="control-buttons">
+          <button class="layui-btn layui-btn-danger" id="recordBtn">
+            <i class="layui-icon layui-icon-circle-dot"></i> 开始录制 (F9)
+          </button>
+          <button class="layui-btn" id="stopRecordBtn" disabled>
+            <i class="layui-icon layui-icon-pause"></i> 停止录制 (F9)
+          </button>
+        </div>
+        
+        <div class="playback-controls" style="display:flex; margin-top: 12px;">
+          <button class="layui-btn layui-btn-normal" id="playBtn">
+            <i class="layui-icon layui-icon-play"></i> 回放 (F10)
+          </button>
+          <button class="layui-btn" id="pausePlayBtn" disabled>
+            <i class="layui-icon layui-icon-pause"></i> 暂停 (F11)
+          </button>
+          <button class="layui-btn layui-btn-warm" id="optimizeBtn">
+            <i class="layui-icon layui-icon-cols"></i> 优化
+          </button>
+          <button class="layui-btn layui-btn-primary" id="exportBtn">
+            <i class="layui-icon layui-icon-export"></i> 导出
+          </button>
+          <button class="layui-btn layui-btn-primary" id="importBtn">
+            <i class="layui-icon layui-icon-upload"></i> 导入
+          </button>
+        </div>
+        
+        <div class="progress-info" id="progressInfo" style="display:none;">
+          <div style="display: flex; justify-content: space-between;">
+            <span>进度: <span id="progressText">0/0</span></span>
+            <span>循环: <span id="loopText">0/0</span></span>
+          </div>
+          <div class="progress-bar-container">
+            <div class="progress-bar" id="progressBar"></div>
+          </div>
+        </div>
+        
+        <!-- 宏列表 -->
+        <div class="macro-list-container" id="macroListContainer" style="display:none;">
+          <div id="macroList"></div>
+        </div>
+        
+        <div class="event-list" id="eventList" style="display:none;">
+          <!-- 事件列表将动态填充 -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/layui/2.8.18/layui.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "mouse-clicker",
+  "version": "1.0.0",
+  "main": "main.js",
+  "description": "Mouse auto clicker built with Electron",
+  "author": "",
+  "license": "ISC",
+  "keywords": [],
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "dependencies": {
+    "@nut-tree/nut-js": "^3.1.2",
+    "uiohook-napi": "^1.5.4"
+  },
+  "devDependencies": {
+    "electron": "^30.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "mouse.clicker.demo",
+    "productName": "Mouse-Clicker",
+    "win": {
+      "target": "portable"
+    }
+  }
+}
